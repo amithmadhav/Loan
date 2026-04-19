@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Loan Amortization Calculator</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=Sora:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --ink:       #0f0e0d;
+    --ink2:      #3a3835;
+    --ink3:      #7a7670;
+    --paper:     #f7f4ef;
+    --paper2:    #edeae3;
+    --paper3:    #e2ddd5;
+    --gold:      #c8a96e;
+    --gold-d:    #a38450;
+    --rust:      #c4522a;
+    --teal:      #2a7a6e;
+    --teal-l:    #d4ecea;
+    --line:      rgba(15,14,13,0.12);
+    --r:         6px;
+  }
+
+  body {
+    font-family: 'Sora', sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+    min-height: 100vh;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  /* ── layout ── */
+  .shell {
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    min-height: 100vh;
+  }
+
+  /* ── sidebar ── */
+  .sidebar {
+    background: var(--ink);
+    color: var(--paper);
+    padding: 2.5rem 2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+  }
+
+  .logo {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.6rem;
+    line-height: 1.2;
+    color: var(--gold);
+    letter-spacing: -0.02em;
+  }
+  .logo span { color: var(--paper); font-style: italic; }
+
+  .sidebar-section { display: flex; flex-direction: column; gap: .75rem; }
+
+  .sidebar-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--ink3);
+    padding-bottom: .35rem;
+    border-bottom: 1px solid rgba(255,255,255,.08);
+  }
+
+  .field { display: flex; flex-direction: column; gap: .3rem; }
+  .field label { font-size: 12px; color: rgba(247,244,239,.55); }
+
+  .field input[type="text"],
+  .field input[type="number"],
+  .field input[type="time"] {
+    background: rgba(255,255,255,.07);
+    border: 1px solid rgba(255,255,255,.12);
+    border-radius: var(--r);
+    color: var(--paper);
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    padding: .55rem .85rem;
+    width: 100%;
+    transition: border-color .2s;
+    outline: none;
+    -webkit-appearance: none;
+  }
+  .field input:focus { border-color: var(--gold); }
+  .field input::placeholder { color: rgba(247,244,239,.25); }
+
+  .field input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 3px;
+    background: rgba(255,255,255,.15);
+    border-radius: 99px;
+    outline: none;
+    cursor: pointer;
+  }
+  .field input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--gold);
+    cursor: pointer;
+    transition: transform .15s;
+  }
+  .field input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.25); }
+
+  .range-row { display: flex; align-items: center; gap: .75rem; }
+  .range-val {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--gold);
+    min-width: 56px;
+    text-align: right;
+  }
+
+  .btn-calc {
+    margin-top: auto;
+    background: var(--gold);
+    color: var(--ink);
+    border: none;
+    border-radius: var(--r);
+    font-family: 'Sora', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: .04em;
+    padding: .85rem;
+    cursor: pointer;
+    transition: background .2s, transform .1s;
+    width: 100%;
+  }
+  .btn-calc:hover { background: var(--gold-d); }
+  .btn-calc:active { transform: scale(.98); }
+
+  /* ── main ── */
+  .main {
+    padding: 2.5rem 3rem;
+    display: flex;
+    flex-direction: column;
+    gap: 2.5rem;
+  }
+
+  /* ── top bar ── */
+  .topbar {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  .page-title {
+    font-family: 'DM Serif Display', serif;
+    font-size: 2rem;
+    letter-spacing: -.03em;
+    line-height: 1.1;
+  }
+  .page-title em { color: var(--gold-d); font-style: italic; }
+
+  /* ── metric strip ── */
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1rem;
+  }
+  .metric-card {
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 1.1rem 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: .3rem;
+    transition: box-shadow .2s;
+  }
+  .metric-card:hover { box-shadow: 0 4px 18px rgba(0,0,0,.07); }
+  .metric-card .m-label { font-size: 11px; color: var(--ink3); letter-spacing: .05em; text-transform: uppercase; }
+  .metric-card .m-val { font-family: 'DM Serif Display', serif; font-size: 1.5rem; letter-spacing: -.02em; color: var(--ink); }
+  .metric-card .m-sub { font-size: 11px; color: var(--ink3); }
+  .metric-card.accent { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .metric-card.accent .m-label { color: rgba(247,244,239,.5); }
+  .metric-card.accent .m-val { color: var(--gold); }
+  .metric-card.accent .m-sub { color: rgba(247,244,239,.4); }
+
+  /* ── tabs ── */
+  .tab-bar {
+    display: flex;
+    gap: .5rem;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 0;
+  }
+  .tab-btn {
+    font-family: 'Sora', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    padding: .55rem 1.1rem;
+    border: none;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--ink3);
+    cursor: pointer;
+    margin-bottom: -1px;
+    transition: color .2s, border-color .2s;
+    border-radius: 4px 4px 0 0;
+  }
+  .tab-btn.active { color: var(--ink); border-bottom-color: var(--gold); }
+  .tab-btn:hover:not(.active) { color: var(--ink2); background: var(--paper2); }
+
+  /* ── payoff options bar ── */
+  .payoff-bar {
+    display: flex;
+    gap: .75rem;
+    align-items: center;
+    flex-wrap: wrap;
+    padding: 1rem 1.25rem;
+    background: var(--paper2);
+    border-radius: 10px;
+    border: 1px solid var(--line);
+  }
+  .payoff-bar .po-label { font-size: 12px; color: var(--ink3); font-weight: 500; margin-right: .25rem; }
+  .po-btn {
+    font-family: 'Sora', sans-serif;
+    font-size: 12px;
+    padding: .4rem .9rem;
+    border-radius: 99px;
+    border: 1px solid var(--line);
+    background: white;
+    color: var(--ink2);
+    cursor: pointer;
+    transition: all .18s;
+  }
+  .po-btn.active { background: var(--ink); color: var(--gold); border-color: var(--ink); }
+  .po-btn:hover:not(.active) { border-color: var(--ink2); }
+
+  .po-extra, .po-lump { display: flex; align-items: center; gap: .5rem; margin-left: auto; }
+  .po-extra input, .po-lump input {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    padding: .35rem .7rem;
+    border: 1px solid var(--line);
+    border-radius: var(--r);
+    background: white;
+    color: var(--ink);
+    width: 110px;
+    outline: none;
+    -webkit-appearance: none;
+  }
+  .po-extra input:focus, .po-lump input:focus { border-color: var(--gold-d); }
+  .po-extra label, .po-lump label { font-size: 12px; color: var(--ink3); white-space: nowrap; }
+
+  /* ── savings strip ── */
+  .savings-strip {
+    display: none;
+    background: var(--teal-l);
+    border: 1px solid rgba(42,122,110,.2);
+    border-radius: 10px;
+    padding: .9rem 1.25rem;
+    gap: 2rem;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .savings-strip.visible { display: flex; }
+  .sav-item { display: flex; flex-direction: column; gap: .1rem; }
+  .sav-label { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--teal); }
+  .sav-val { font-family: 'DM Serif Display', serif; font-size: 1.15rem; color: var(--teal); }
+
+  /* ── chart area ── */
+  .chart-box {
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 1.25rem 1.5rem 1rem;
+  }
+  .chart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1rem;
+  }
+  .chart-title { font-size: 13px; font-weight: 600; color: var(--ink2); }
+  .legend { display: flex; gap: 1rem; }
+  .leg-item { display: flex; align-items: center; gap: .4rem; font-size: 11px; color: var(--ink3); }
+  .leg-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+  /* ── schedule table ── */
+  .table-wrap {
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .table-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1rem 1.25rem .75rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .table-title { font-size: 13px; font-weight: 600; color: var(--ink2); }
+  .table-scroll { overflow-x: auto; max-height: 380px; overflow-y: auto; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  thead th {
+    position: sticky;
+    top: 0;
+    background: var(--paper2);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--ink3);
+    padding: .6rem 1rem;
+    text-align: right;
+    border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  thead th:first-child { text-align: left; }
+  tbody td {
+    padding: .55rem 1rem;
+    text-align: right;
+    border-bottom: 1px solid rgba(15,14,13,.05);
+    font-family: 'DM Mono', monospace;
+    color: var(--ink2);
+  }
+  tbody td:first-child { text-align: left; color: var(--ink3); font-family: 'Sora', sans-serif; }
+  tbody tr:hover td { background: var(--paper); }
+  tbody tr.lump-row td { background: #fff8ee; color: #7a5010; }
+  tbody tr.payoff-row td { background: var(--teal-l); color: var(--teal); font-weight: 500; }
+  .badge {
+    display: inline-block;
+    font-size: 9px;
+    padding: 1px 6px;
+    border-radius: 99px;
+    margin-left: 4px;
+    font-weight: 600;
+    letter-spacing: .04em;
+    vertical-align: middle;
+  }
+  .badge-lump { background: #ffe8bb; color: #7a5010; }
+  .badge-done { background: var(--teal-l); color: var(--teal); }
+
+  /* ── records panel ── */
+  .records-panel {
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .records-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .records-title { font-size: 13px; font-weight: 600; color: var(--ink2); }
+  .records-list { max-height: 260px; overflow-y: auto; }
+  .record-row {
+    display: grid;
+    grid-template-columns: 140px 1fr 1fr 1fr 100px;
+    gap: .5rem;
+    padding: .75rem 1.25rem;
+    border-bottom: 1px solid rgba(15,14,13,.05);
+    font-size: 12px;
+    align-items: center;
+    transition: background .15s;
+  }
+  .record-row:hover { background: var(--paper); }
+  .record-row .r-name { font-weight: 500; color: var(--ink); }
+  .record-row .r-val { font-family: 'DM Mono', monospace; color: var(--ink2); }
+  .record-row .r-time { color: var(--ink3); font-size: 11px; }
+  .record-row .r-reminder {
+    font-size: 11px;
+    color: var(--teal);
+    background: var(--teal-l);
+    border-radius: 99px;
+    padding: 2px 8px;
+    text-align: center;
+  }
+  .records-empty {
+    padding: 2rem;
+    text-align: center;
+    color: var(--ink3);
+    font-size: 13px;
+  }
+  .records-thead {
+    display: grid;
+    grid-template-columns: 140px 1fr 1fr 1fr 100px;
+    gap: .5rem;
+    padding: .5rem 1.25rem;
+    background: var(--paper2);
+    border-bottom: 1px solid var(--line);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--ink3);
+  }
+
+  /* ── reminder toast ── */
+  .toast {
+    position: fixed;
+    bottom: 2rem;
+    right: 2rem;
+    background: var(--ink);
+    color: var(--paper);
+    border-radius: 12px;
+    padding: 1.25rem 1.5rem;
+    max-width: 320px;
+    box-shadow: 0 12px 40px rgba(0,0,0,.3);
+    transform: translateY(120px);
+    opacity: 0;
+    transition: all .35s cubic-bezier(.34,1.56,.64,1);
+    z-index: 999;
+    border-left: 4px solid var(--gold);
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .toast-title { font-family: 'DM Serif Display', serif; font-size: 1rem; color: var(--gold); margin-bottom: .35rem; }
+  .toast-body { font-size: 12px; color: rgba(247,244,239,.75); line-height: 1.5; }
+  .toast-close {
+    position: absolute;
+    top: .75rem;
+    right: .75rem;
+    background: none;
+    border: none;
+    color: rgba(247,244,239,.4);
+    cursor: pointer;
+    font-size: 16px;
+    line-height: 1;
+  }
+
+  /* ── util ── */
+  .hidden { display: none !important; }
+
+  /* canvas wrapper */
+  .chart-canvas-wrap { position: relative; height: 200px; width: 100%; }
+
+  @media (max-width: 900px) {
+    .shell { grid-template-columns: 1fr; }
+    .sidebar { position: static; height: auto; }
+    .main { padding: 1.5rem; }
+    .metrics { grid-template-columns: repeat(2,1fr); }
+  }
+</style>
+</head>
+<body>
+
+<div class="shell">
+
+  <!-- ══ SIDEBAR ══════════════════════════════════════════════════════════ -->
+  <aside class="sidebar">
+    <div class="logo">Loan<br><span>Amortizer</span></div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Payer</div>
+      <div class="field">
+        <label>Full name</label>
+        <input type="text" id="s-name" placeholder="e.g. Jane Doe">
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Loan details</div>
+      <div class="field">
+        <label>Loan amount (₹)</label>
+        <div class="range-row">
+          <input type="range" id="s-principal-r" min="10000" max="2000000" step="5000" value="300000">
+          <span class="range-val" id="s-principal-rv">₹3,00,000</span>
+        </div>
+        <input type="number" id="s-principal" value="300000" min="1" placeholder="300000">
+      </div>
+      <div class="field">
+        <label>Annual interest rate (%)</label>
+        <div class="range-row">
+          <input type="range" id="s-rate-r" min="0" max="20" step="0.1" value="7">
+          <span class="range-val" id="s-rate-rv">7.0%</span>
+        </div>
+        <input type="number" id="s-rate" value="7" min="0" max="30" step="0.1" placeholder="7.0">
+      </div>
+      <div class="field">
+        <label>Loan term (years)</label>
+        <div class="range-row">
+          <input type="range" id="s-years-r" min="1" max="30" step="1" value="20">
+          <span class="range-val" id="s-years-rv">20 yrs</span>
+        </div>
+        <input type="number" id="s-years" value="20" min="1" max="50" placeholder="20">
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Payment reminder</div>
+      <div class="field">
+        <label>Day of month (1–28)</label>
+        <input type="number" id="s-day" value="1" min="1" max="28" placeholder="1">
+      </div>
+      <div class="field">
+        <label>Time of day</label>
+        <input type="time" id="s-time" value="09:00">
+      </div>
+    </div>
+
+    <button class="btn-calc" onclick="runCalc()">Calculate &amp; Save Record</button>
+  </aside>
+
+  <!-- ══ MAIN ═════════════════════════════════════════════════════════════ -->
+  <main class="main">
+
+    <div class="topbar">
+      <div>
+        <div class="page-title">Loan <em>Analysis</em></div>
+        <div style="font-size:12px;color:var(--ink3);margin-top:.3rem" id="subtitle">
+          Enter details on the left and press Calculate.
+        </div>
+      </div>
+      <div id="reminder-status" style="font-size:12px;color:var(--teal);background:var(--teal-l);padding:.4rem .9rem;border-radius:99px;display:none"></div>
+    </div>
+
+    <!-- Metrics -->
+    <div class="metrics">
+      <div class="metric-card accent">
+        <div class="m-label">Monthly payment</div>
+        <div class="m-val" id="m-monthly">—</div>
+        <div class="m-sub">per month</div>
+      </div>
+      <div class="metric-card">
+        <div class="m-label">Total payment</div>
+        <div class="m-val" id="m-total">—</div>
+        <div class="m-sub" id="m-total-sub">over full term</div>
+      </div>
+      <div class="metric-card">
+        <div class="m-label">Total interest</div>
+        <div class="m-val" id="m-interest">—</div>
+        <div class="m-sub" id="m-int-sub">—</div>
+      </div>
+      <div class="metric-card">
+        <div class="m-label">Term</div>
+        <div class="m-val" id="m-term">—</div>
+        <div class="m-sub" id="m-term-sub">—</div>
+      </div>
+    </div>
+
+    <!-- Payoff options -->
+    <div class="payoff-bar">
+      <span class="po-label">Strategy:</span>
+      <button class="po-btn active" id="po-std"   onclick="setPayoff('standard')">Standard</button>
+      <button class="po-btn"        id="po-extra"  onclick="setPayoff('extra')">Extra monthly</button>
+      <button class="po-btn"        id="po-lump"   onclick="setPayoff('lump')">Lump-sum</button>
+
+      <div class="po-extra hidden" id="extra-ctrl">
+        <label>Extra/month:</label>
+        <input type="number" id="extra-amt" value="200" min="1" placeholder="200"
+               oninput="if(lastCalc)rerunSchedule()">
+      </div>
+      <div class="po-lump hidden" id="lump-ctrl">
+        <label>Amount:</label>
+        <input type="number" id="lump-amt"   value="20000" min="1" placeholder="20000"
+               oninput="if(lastCalc)rerunSchedule()">
+        <label style="margin-left:.5rem">at month:</label>
+        <input type="number" id="lump-month" value="24"    min="1" placeholder="24"
+               oninput="if(lastCalc)rerunSchedule()" style="width:70px">
+      </div>
+    </div>
+
+    <!-- Savings strip -->
+    <div class="savings-strip" id="savings-strip">
+      <div class="sav-item">
+        <div class="sav-label">Interest saved</div>
+        <div class="sav-val" id="sv-int">—</div>
+      </div>
+      <div class="sav-item">
+        <div class="sav-label">Months saved</div>
+        <div class="sav-val" id="sv-mo">—</div>
+      </div>
+      <div class="sav-item">
+        <div class="sav-label">Paid off at month</div>
+        <div class="sav-val" id="sv-at">—</div>
+      </div>
+      <div class="sav-item">
+        <div class="sav-label">Interest paid (actual)</div>
+        <div class="sav-val" id="sv-paid">—</div>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div>
+      <div class="tab-bar">
+        <button class="tab-btn active" id="tab-chart" onclick="showTab('chart')">Chart</button>
+        <button class="tab-btn"        id="tab-sched" onclick="showTab('sched')">Schedule</button>
+        <button class="tab-btn"        id="tab-rec"   onclick="showTab('rec')">Saved Records</button>
+      </div>
+
+      <!-- Chart tab -->
+      <div id="panel-chart" style="padding-top:1rem">
+        <div class="chart-box">
+          <div class="chart-header">
+            <div class="chart-title">Cumulative interest over time</div>
+            <div class="legend">
+              <div class="leg-item"><div class="leg-dot" style="background:#0f0e0d"></div>Original</div>
+              <div class="leg-item"><div class="leg-dot" style="background:#2a7a6e"></div>With payoff</div>
+            </div>
+          </div>
+          <div class="chart-canvas-wrap">
+            <canvas id="myChart" role="img" aria-label="Cumulative interest chart comparing original vs early payoff scenario"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Schedule tab -->
+      <div id="panel-sched" class="hidden" style="padding-top:1rem">
+        <div class="table-wrap">
+          <div class="table-header">
+            <div class="table-title">Amortization schedule</div>
+            <div style="font-size:11px;color:var(--ink3)" id="sched-note"></div>
+          </div>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Month</th>
+                  <th>Opening</th>
+                  <th>Principal</th>
+                  <th>Interest</th>
+                  <th id="col5-h">Extra</th>
+                  <th>Closing</th>
+                </tr>
+              </thead>
+              <tbody id="sched-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Records tab -->
+      <div id="panel-rec" class="hidden" style="padding-top:1rem">
+        <div class="records-panel">
+          <div class="records-header">
+            <div class="records-title">Saved payer records</div>
+            <button onclick="clearRecords()" style="font-size:11px;color:var(--rust);background:none;border:none;cursor:pointer">Clear all</button>
+          </div>
+          <div class="records-thead">
+            <span>Payer</span><span>Loan</span><span>Monthly</span><span>Interest</span><span>Reminder</span>
+          </div>
+          <div class="records-list" id="records-list">
+            <div class="records-empty">No records yet. Calculate a loan to save a record.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- Toast reminder -->
+<div class="toast" id="toast">
+  <button class="toast-close" onclick="closeToast()">✕</button>
+  <div class="toast-title">Payment Reminder</div>
+  <div class="toast-body" id="toast-body"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+// ── state ──────────────────────────────────────────────────────────────────
+let lastCalc = null;
+let payoffMode = 'standard';
+let chartInst = null;
+let reminderInterval = null;
+let lastFiredDate = '';
+
+// ── format helpers ─────────────────────────────────────────────────────────
+const $  = id => document.getElementById(id);
+const fmtD  = v => '₹' + (+v).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fmtR  = v => '₹' + Math.round(v).toLocaleString('en-IN');
+
+// ── range ↔ number sync ────────────────────────────────────────────────────
+function syncRange(rangeId, numId, rvId, fmt) {
+  const r = $(rangeId), n = $(numId), rv = $(rvId);
+  r.addEventListener('input', () => { n.value = r.value; rv.textContent = fmt(r.value); if(lastCalc) rerunSchedule(); });
+  n.addEventListener('input', () => { r.value = n.value; rv.textContent = fmt(n.value); if(lastCalc) rerunSchedule(); });
+}
+syncRange('s-principal-r','s-principal','s-principal-rv', v => '₹'+Number(v).toLocaleString('en-IN'));
+syncRange('s-rate-r','s-rate','s-rate-rv',                v => Number(v).toFixed(1)+'%');
+syncRange('s-years-r','s-years','s-years-rv',             v => v+' yrs');
+
+// ── payoff mode ────────────────────────────────────────────────────────────
+function setPayoff(mode) {
+  payoffMode = mode;
+  ['std','extra','lump'].forEach(k => $('po-'+k).classList.remove('active'));
+  $('po-'+{standard:'std',extra:'extra',lump:'lump'}[mode]).classList.add('active');
+  $('extra-ctrl').classList.toggle('hidden', mode !== 'extra');
+  $('lump-ctrl').classList.toggle('hidden',  mode !== 'lump');
+  if (lastCalc) rerunSchedule();
+}
+
+// ── tabs ───────────────────────────────────────────────────────────────────
+function showTab(t) {
+  ['chart','sched','rec'].forEach(k => {
+    $('tab-'+k).classList.toggle('active', k===t);
+    $('panel-'+k).classList.toggle('hidden', k!==t);
+  });
+}
+
+// ── core calc ──────────────────────────────────────────────────────────────
+function monthlyPayment(P, r, y) {
+  const mr = r/100/12, n = y*12;
+  if (mr === 0) return P/n;
+  return P * mr * Math.pow(1+mr,n) / (Math.pow(1+mr,n)-1);
+}
+
+function buildSchedule(P, r, y, mp, mode, extraAmt, lumpAmt, lumpMo) {
+  const mr = r/100/12, n = y*12;
+  let bal = P, rows = [], totalInt = 0;
+  for (let i = 1; i <= n+1; i++) {
+    if (bal <= 0.005) break;
+    const open = bal;
+    const interest = bal * mr;
+    totalInt += interest;
+    let prin = mp - interest;
+    let extra = 0;
+
+    if (mode === 'extra') {
+      extra = extraAmt;
+    } else if (mode === 'lump' && i === lumpMo) {
+      extra = lumpAmt;
+    }
+
+    let totalPrin = prin + extra;
+    if (totalPrin >= bal) {
+      extra = Math.max(0, bal - prin);
+      prin  = bal - extra;
+      bal   = 0;
+    } else {
+      bal -= totalPrin;
+    }
+    rows.push({ i, open, prin, interest, extra, closing: Math.max(0,bal),
+                isLump: mode==='lump' && i===lumpMo && extra>0,
+                isDone: bal<=0.005 });
+    if (bal <= 0.005) break;
+  }
+  return { rows, totalInt, paidOff: rows.length };
+}
+
+// ── main calculation ───────────────────────────────────────────────────────
+function runCalc() {
+  const name  = $('s-name').value.trim() || 'Anonymous';
+  const P     = parseFloat($('s-principal').value) || 300000;
+  const r     = parseFloat($('s-rate').value)      || 7;
+  const y     = parseInt($('s-years').value)        || 20;
+  const day   = parseInt($('s-day').value)          || 1;
+  const time  = $('s-time').value                   || '09:00';
+
+  const mp    = monthlyPayment(P, r, y);
+  const tp    = mp * y * 12;
+  const ti    = tp - P;
+
+  lastCalc = { name, P, r, y, mp, tp, ti, day, time };
+
+  $('subtitle').textContent = `Payer: ${name} · ${y}-year loan at ${r}% p.a.`;
+  $('m-monthly').textContent   = fmtD(mp);
+  $('m-total').textContent     = fmtR(tp);
+  $('m-total-sub').textContent = `over ${y*12} months`;
+  $('m-interest').textContent  = fmtR(ti);
+  $('m-int-sub').textContent   = ((ti/tp)*100).toFixed(1)+'% of total';
+  $('m-term').textContent      = y+' yrs';
+  $('m-term-sub').textContent  = (y*12)+' months';
+
+  setupReminderUI(name, mp, day, time);
+  saveRecord(name, P, r, y, mp, ti, day, time);
+  rerunSchedule();
+}
+
+function rerunSchedule() {
+  if (!lastCalc) return;
+  const { P, r, y, mp, ti } = lastCalc;
+  const n = y * 12;
+
+  const extraAmt = parseFloat($('extra-amt').value) || 200;
+  const lumpAmt  = parseFloat($('lump-amt').value)  || 20000;
+  const lumpMo   = parseInt($('lump-month').value)  || 24;
+
+  const orig = buildSchedule(P, r, y, mp, 'standard', 0, 0, 0);
+  const ep   = buildSchedule(P, r, y, mp, payoffMode, extraAmt, lumpAmt, lumpMo);
+
+  // savings strip
+  const showSavings = payoffMode !== 'standard';
+  $('savings-strip').classList.toggle('visible', showSavings);
+  if (showSavings) {
+    $('sv-int').textContent  = fmtR(Math.max(0, orig.totalInt - ep.totalInt));
+    $('sv-mo').textContent   = Math.max(0, orig.paidOff - ep.paidOff);
+    $('sv-at').textContent   = 'Month ' + ep.paidOff;
+    $('sv-paid').textContent = fmtR(ep.totalInt);
+  }
+
+  // column 5 header
+  $('col5-h').textContent = payoffMode === 'lump' ? 'Lump-sum' : 'Extra';
+
+  // schedule table
+  const tbody = $('sched-body');
+  tbody.innerHTML = '';
+  ep.rows.forEach(({i, open, prin, interest, extra, closing, isLump, isDone}) => {
+    const tr = document.createElement('tr');
+    if (isDone) tr.className = 'payoff-row';
+    else if (isLump) tr.className = 'lump-row';
+    const badge = isLump ? '<span class="badge badge-lump">lump</span>'
+                         : isDone ? '<span class="badge badge-done">paid off</span>' : '';
+    tr.innerHTML = `
+      <td>${i}${badge}</td>
+      <td>${fmtD(open)}</td>
+      <td>${fmtD(prin)}</td>
+      <td>${fmtD(interest)}</td>
+      <td>${extra > 0 ? fmtD(extra) : '—'}</td>
+      <td>${fmtD(closing)}</td>`;
+    tbody.appendChild(tr);
+  });
+
+  $('sched-note').textContent = ep.rows.length + ' payment rows';
+
+  // chart
+  buildChart(orig.rows, ep.rows, n);
+}
+
+// ── chart ──────────────────────────────────────────────────────────────────
+function buildChart(origRows, epRows, n) {
+  const labels = [], origCum = [], epCum = [];
+  let oc = 0, ec = 0;
+  const step = Math.max(1, Math.floor(n/24));
+  for (let i = 0; i < Math.max(origRows.length, epRows.length); i++) {
+    if (origRows[i]) oc += origRows[i].interest;
+    if (epRows[i])   ec += epRows[i].interest;
+    if (i % step === 0 || i === origRows.length-1) {
+      labels.push('Mo '+(i+1));
+      origCum.push(+oc.toFixed(2));
+      epCum.push(+ec.toFixed(2));
+    }
+  }
+  if (chartInst) chartInst.destroy();
+  chartInst = new Chart($('myChart'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label:'Original', data: origCum,
+          borderColor:'#0f0e0d', borderWidth:1.5, pointRadius:0, tension:.3,
+          fill: true, backgroundColor:'rgba(15,14,13,.04)' },
+        { label:'With payoff', data: epCum,
+          borderColor:'#2a7a6e', borderWidth:1.5, pointRadius:0, tension:.3,
+          fill: true, backgroundColor:'rgba(42,122,110,.08)', borderDash:[5,3] }
+      ]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ display:false } },
+      scales:{
+        x:{ ticks:{ font:{size:10}, color:'#7a7670', maxTicksLimit:12 }, grid:{ display:false } },
+        y:{ ticks:{ font:{size:10}, color:'#7a7670',
+              callback: v => v>=1e6?(v/1e6).toFixed(1)+'M':'₹'+(v/1e3).toFixed(0)+'k' },
+            grid:{ color:'rgba(15,14,13,.05)' } }
+      }
+    }
+  });
+}
+
+// ── records (localStorage) ─────────────────────────────────────────────────
+function saveRecord(name, P, r, y, mp, ti, day, time) {
+  const records = getRecords();
+  records.push({
+    name, P, r, y, mp, ti, day, time,
+    ts: new Date().toLocaleString()
+  });
+  localStorage.setItem('loan_records', JSON.stringify(records));
+  renderRecords();
+}
+
+function getRecords() {
+  try { return JSON.parse(localStorage.getItem('loan_records')) || []; }
+  catch { return []; }
+}
+
+function clearRecords() {
+  localStorage.removeItem('loan_records');
+  renderRecords();
+}
+
+function renderRecords() {
+  const list = $('records-list');
+  const records = getRecords();
+  if (!records.length) {
+    list.innerHTML = '<div class="records-empty">No records yet. Calculate a loan to save a record.</div>';
+    return;
+  }
+  list.innerHTML = records.map(rec => `
+    <div class="record-row">
+      <span class="r-name">${rec.name}</span>
+      <span class="r-val">${fmtR(rec.P)} · ${rec.r}% · ${rec.y}yr</span>
+      <span class="r-val">${fmtD(rec.mp)}/mo</span>
+      <span class="r-val">${fmtR(rec.ti)} interest</span>
+      <span class="r-reminder">Day ${rec.day} · ${rec.time}</span>
+    </div>`).join('');
+}
+
+// ── reminder (system clock polling) ───────────────────────────────────────
+function setupReminderUI(name, mp, day, time) {
+  $('reminder-status').style.display = 'block';
+  $('reminder-status').textContent = `Reminder: day ${day} at ${time}`;
+
+  if (reminderInterval) clearInterval(reminderInterval);
+
+  reminderInterval = setInterval(() => {
+    const now  = new Date();
+    const dd   = now.getDate();
+    const hh   = String(now.getHours()).padStart(2,'0');
+    const mm   = String(now.getMinutes()).padStart(2,'0');
+    const hhmm = hh+':'+mm;
+    const today= now.toDateString();
+
+    if (dd === day && hhmm === time && lastFiredDate !== today) {
+      lastFiredDate = today;
+      showToast(name, mp, now);
+    }
+  }, 15000); // check every 15 seconds
+
+  // demo: show a preview toast after 2s if user wants
+  // (comment out in production)
+}
+
+function showToast(name, mp, date) {
+  const fmt = date.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+  $('toast-body').innerHTML =
+    `<strong>${name}</strong> — payment of <strong>${fmtD(mp)}</strong> is due today.<br>
+     <span style="opacity:.6">${date.toDateString()} · ${fmt}</span>`;
+  $('toast').classList.add('show');
+  setTimeout(closeToast, 8000);
+}
+
+function closeToast() { $('toast').classList.remove('show'); }
+
+// ── init ───────────────────────────────────────────────────────────────────
+renderRecords();
+</script>
+</body>
+</html>
